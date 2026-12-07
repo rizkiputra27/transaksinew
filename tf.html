@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -5,14 +6,47 @@
   <title>Transaksi TF - Versi Lengkap</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="style.css">
+
   <style>
-    body { font-family: Arial; padding: 20px; background: #f4f4f4; }
-    form { background: #fff; padding: 15px; border-radius: 8px; margin-bottom: 30px; }
-    input, select, button { padding: 8px; margin: 5px; }
-    table { width: 100%; border-collapse: collapse; background: #fff; }
-    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
-    th { background: #f0f0f0; }
-    .summary { margin-top: 20px; font-weight: bold; }
+    body {
+      font-family: Arial;
+      padding: 20px;
+      background: #f4f4f4;
+    }
+
+    form {
+      background: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+    }
+
+    input, select, button {
+      padding: 8px;
+      margin: 5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      text-align: center;
+    }
+
+    th {
+      background: #f0f0f0;
+    }
+
+    .summary {
+      margin-top: 20px;
+      font-weight: bold;
+    }
+
     .btn-group button {
       background-color: #2196F3;
       color: white;
@@ -21,7 +55,12 @@
       margin-top: 15px;
       cursor: pointer;
     }
-    .btn-danger { background-color: #f44336; }
+
+    .btn-danger {
+      background-color: #f44336;
+      color: white;
+    }
+
     #search {
       width: 100%;
       padding: 10px;
@@ -31,13 +70,14 @@
     }
   </style>
 </head>
+
 <body>
 
 <h2>Catatan Transaksi Transfer</h2>
 
 <form id="formTF">
   <input type="date" id="tgl" required>
-  <input type="text" id="nohp" placeholder="keterangan" required>
+  <input type="text" id="nohp" placeholder="Keterangan" required>
 
   <select id="bank" required>
     <option value="" disabled selected>Pilih Bank</option>
@@ -51,14 +91,15 @@
     <option value="LAINNYA">Lainnya</option>
   </select>
 
-  <input type="number" id="nominal" placeholder="Nominal TF" required>
+  <input type="number" id="nominal" placeholder="Nominal TF" min="1" required>
   <input type="text" id="feeAuto" placeholder="Fee Admin" readonly>
   <input type="text" id="totalAuto" placeholder="Total (Nominal + Fee)" readonly>
   <input type="text" id="marginAuto" placeholder="Margin (Total - Nominal)" readonly>
+
   <button type="submit">Tambah</button>
 </form>
 
-<input type="text" id="search" placeholder="🔍 Cari berdasarkan No HP...">
+<input type="text" id="search" placeholder="🔍 Cari berdasarkan keterangan...">
 
 <table id="tfTable">
   <thead>
@@ -86,7 +127,7 @@
 
 <div class="btn-group">
   <button onclick="exportToExcel()">📤 Download Excel (.xlsx)</button>
-  <button class="btn-danger" onclick="hapusSemua()">🗑️ Hapus Semua Data</button>
+  <button class="btn-danger" onclick="hapusSemua()">🗑️ Hapus Semua Riwayat</button>
 </div>
 
 <script>
@@ -95,6 +136,7 @@
   const searchInput = document.getElementById('search');
   const bankInput = document.getElementById('bank');
   const nominalInput = document.getElementById('nominal');
+
   const feeAuto = document.getElementById('feeAuto');
   const totalAuto = document.getElementById('totalAuto');
   const marginAuto = document.getElementById('marginAuto');
@@ -106,24 +148,48 @@
 
   document.getElementById('tgl').valueAsDate = new Date();
 
+  // Mengambil data dari LocalStorage
   let data = JSON.parse(localStorage.getItem('tfData')) || [];
-  let no = data.length > 0 ? data[data.length - 1].No + 1 : 1;
+
+  // Memperbaiki data lama yang tidak memiliki nomor
+  let nomorTerbesar = 0;
+
+  data.forEach((item, index) => {
+    if (!Number.isInteger(Number(item.No)) || Number(item.No) <= 0) {
+      item.No = index + 1;
+    }
+
+    item.No = Number(item.No);
+
+    if (item.No > nomorTerbesar) {
+      nomorTerbesar = item.No;
+    }
+  });
+
+  let no = nomorTerbesar + 1;
   let editIndex = -1;
 
+  // Menyimpan data yang sudah diperbaiki
+  localStorage.setItem('tfData', JSON.stringify(data));
+
+  // Menghitung biaya admin
   function getAdminFee(bank, nominal) {
     nominal = parseInt(nominal);
+
     if (bank === "BRI/BRIVA/SEABANK") {
       if (nominal <= 100000) return 3000;
       else if (nominal <= 1000000) return 5000;
       else if (nominal <= 2000000) return 8000;
       else if (nominal <= 5000000) return 10000;
       else return 15000;
+
     } else if (bank === "DANA/E-Wallet") {
       if (nominal <= 300000) return 3000;
       else if (nominal <= 1000000) return 5000;
       else if (nominal <= 2000000) return 8000;
       else if (nominal <= 3000000) return 10000;
       else return 15000;
+
     } else {
       if (nominal <= 100000) return 5000;
       else if (nominal <= 1000000) return 10000;
@@ -132,34 +198,64 @@
     }
   }
 
+  // Memperbarui input otomatis
   function updateAutoFields() {
     const bank = bankInput.value;
     const nominal = parseInt(nominalInput.value);
-    if (bank && nominal) {
+
+    if (bank && nominal > 0) {
       const fee = getAdminFee(bank, nominal);
       const total = nominal + fee;
+
       feeAuto.value = fee;
       totalAuto.value = total;
       marginAuto.value = fee;
+    } else {
+      feeAuto.value = '';
+      totalAuto.value = '';
+      marginAuto.value = '';
     }
   }
 
-  [bankInput, nominalInput].forEach(input => input.addEventListener('input', updateAutoFields));
+  [bankInput, nominalInput].forEach(input => {
+    input.addEventListener('input', updateAutoFields);
+  });
 
+  // Menambahkan atau memperbarui transaksi
   form.addEventListener('submit', function(e) {
     e.preventDefault();
+
     const tgl = document.getElementById('tgl').value;
     const nohp = document.getElementById('nohp').value;
     const bank = bankInput.value;
     const nominal = parseInt(nominalInput.value);
+
+    if (!bank || !nominal || nominal <= 0) {
+      alert("Lengkapi data transaksi terlebih dahulu!");
+      return;
+    }
+
     const fee = getAdminFee(bank, nominal);
     const total = nominal + fee;
     const margin = total - nominal;
 
     if (editIndex === -1) {
-      const row = { No: no++, Tanggal: tgl, "No HP": nohp, Bank: bank, Nominal: nominal, "Fee Admin": fee, Total: total, Margin: margin };
+
+      const row = {
+        No: no++,
+        Tanggal: tgl,
+        "No HP": nohp,
+        Bank: bank,
+        Nominal: nominal,
+        "Fee Admin": fee,
+        Total: total,
+        Margin: margin
+      };
+
       data.push(row);
+
     } else {
+
       data[editIndex] = {
         ...data[editIndex],
         Tanggal: tgl,
@@ -170,78 +266,154 @@
         Total: total,
         Margin: margin
       };
+
       editIndex = -1;
+
       form.querySelector('button[type="submit"]').textContent = 'Tambah';
     }
 
-    localStorage.setItem('tfData', JSON.stringify(data));
+    simpanData();
     tampilkanData(data);
+
     form.reset();
-    document.getElementById('tgl').valueAsDate= new Date();
+
+    document.getElementById('tgl').valueAsDate = new Date();
+
     feeAuto.value = '';
     totalAuto.value = '';
     marginAuto.value = '';
-    document.getElementById('nohp').focus();
 
+    document.getElementById('nohp').focus();
   });
 
+  // Menyimpan data
+  function simpanData() {
+    localStorage.setItem('tfData', JSON.stringify(data));
+  }
+
+  // Menampilkan data
   function tampilkanData(list) {
     tbody.innerHTML = '';
-    let totalNominal = 0, totalFee = 0, totalTotal = 0, totalMargin = 0;
-    list.forEach((d, index) => {
+
+    let totalNominal = 0;
+    let totalFee = 0;
+    let totalTotal = 0;
+    let totalMargin = 0;
+
+    list.forEach(item => {
+
+      const indexAsli = data.indexOf(item);
+
       tbody.innerHTML += `
         <tr>
-          <td>${d.No}</td>
-          <td>${d.Tanggal}</td>
-          <td>${d["No HP"]}</td>
-          <td>${d.Bank}</td>
-          <td>${d.Nominal.toLocaleString()}</td>
-          <td>${d["Fee Admin"]}</td>
-          <td>${d.Total}</td>
-          <td>${d.Margin}</td>
+          <td>${item.No}</td>
+          <td>${item.Tanggal}</td>
+          <td>${item["No HP"]}</td>
+          <td>${item.Bank}</td>
+          <td>${Number(item.Nominal).toLocaleString('id-ID')}</td>
+          <td>${Number(item["Fee Admin"]).toLocaleString('id-ID')}</td>
+          <td>${Number(item.Total).toLocaleString('id-ID')}</td>
+          <td>${Number(item.Margin).toLocaleString('id-ID')}</td>
           <td>
-            <button onclick="editBaris(${index})">✏️ Edit</button>
-            <button onclick="hapusBaris(${index})" class="btn-danger">🗑️</button>
+            <button onclick="editBaris(${indexAsli})">✏️ Edit</button>
+            <button onclick="hapusBaris(${indexAsli})" class="btn-danger">🗑️</button>
           </td>
-          
-        </tr>`;
-      totalNominal += d.Nominal;
-      totalFee += d["Fee Admin"];
-      totalTotal += d.Total;
-      totalMargin += d.Margin;
+        </tr>
+      `;
+
+      totalNominal += Number(item.Nominal) || 0;
+      totalFee += Number(item["Fee Admin"]) || 0;
+      totalTotal += Number(item.Total) || 0;
+      totalMargin += Number(item.Margin) || 0;
     });
-    totalNominalEl.textContent = totalNominal;
-    totalFeeEl.textContent = totalFee;
-    totalTotalEl.textContent = totalTotal;
-    totalMarginEl.textContent = totalMargin;
+
+    totalNominalEl.textContent = totalNominal.toLocaleString('id-ID');
+    totalFeeEl.textContent = totalFee.toLocaleString('id-ID');
+    totalTotalEl.textContent = totalTotal.toLocaleString('id-ID');
+    totalMarginEl.textContent = totalMargin.toLocaleString('id-ID');
   }
 
+  // Mengedit transaksi
   function editBaris(index) {
     const d = data[index];
+
+    if (!d) return;
+
     document.getElementById('tgl').value = d.Tanggal;
     document.getElementById('nohp').value = d["No HP"];
-    document.getElementById('bank').value = d.Bank;
-    document.getElementById('nominal').value = d.Nominal;
-    document.getElementById('feeAuto').value = d["Fee Admin"];
-    document.getElementById('totalAuto').value = d.Total;
-    document.getElementById('marginAuto').value = d.Margin;
-    editIndex = index;
-    form.querySelector('button[type="submit"]').textContent = 'Update';
-  }
-function hapusBaris(index) {
-  if (confirm("Hapus data ini?")) {
-    data.splice(index, 1);
-    localStorage.setItem('tfData', JSON.stringify(data));
-    tampilkanData(data);
-  }
-}
+    bankInput.value = d.Bank;
+    nominalInput.value = d.Nominal;
 
+    feeAuto.value = d["Fee Admin"];
+    totalAuto.value = d.Total;
+    marginAuto.value = d.Margin;
+
+    editIndex = index;
+
+    form.querySelector('button[type="submit"]').textContent = 'Update';
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
+  }
+
+  // Menghapus satu transaksi
+  function hapusBaris(index) {
+    if (!data[index]) return;
+
+    if (confirm("Hapus transaksi nomor " + data[index].No + "?")) {
+
+      data.splice(index, 1);
+
+      // Jika sedang mengedit data yang dihapus
+      if (editIndex === index) {
+        editIndex = -1;
+        form.reset();
+        form.querySelector('button[type="submit"]').textContent = 'Tambah';
+        feeAuto.value = '';
+        totalAuto.value = '';
+        marginAuto.value = '';
+      } else if (editIndex > index) {
+        editIndex--;
+      }
+
+      simpanData();
+      tampilkanData(data);
+    }
+  }
+
+  // Pencarian transaksi
+  searchInput.addEventListener('input', function() {
+    const keyword = searchInput.value.trim().toLowerCase();
+
+    const filtered = data.filter(item =>
+      String(item["No HP"] || '').toLowerCase().includes(keyword)
+    );
+
+    tampilkanData(filtered);
+  });
+
+  // Export Excel
   function exportToExcel() {
-    if (data.length === 0) return alert("Belum ada data untuk diekspor!");
+    if (data.length === 0) {
+      alert("Belum ada data untuk diekspor!");
+      return;
+    }
+
     const sheetData = data.map(d => [
-      d.No, d.Tanggal, d["No HP"], d.Bank, d.Nominal, d["Fee Admin"], d.Total, d.Margin
+      d.No,
+      d.Tanggal,
+      d["No HP"],
+      d.Bank,
+      d.Nominal,
+      d["Fee Admin"],
+      d.Total,
+      d.Margin
     ]);
+
     const jumlahBaris = sheetData.length + 1;
+
     sheetData.push([
       "Total", "", "", "",
       { f: `SUM(E2:E${jumlahBaris})` },
@@ -249,30 +421,56 @@ function hapusBaris(index) {
       { f: `SUM(G2:G${jumlahBaris})` },
       { f: `SUM(H2:H${jumlahBaris})` }
     ]);
-    const header = ["No", "Tanggal", "Penyetor", "Bank", "Nominal", "Fee Admin", "Total", "Margin"];
+
+    const header = [
+      "No", "Tanggal", "Penyetor", "Bank",
+      "Nominal", "Fee Admin", "Total", "Margin"
+    ];
+
     sheetData.unshift(header);
+
     const ws = XLSX.utils.aoa_to_sheet(sheetData);
     const wb = XLSX.utils.book_new();
+
     XLSX.utils.book_append_sheet(wb, ws, "Transaksi TF");
+
     XLSX.writeFile(wb, "transaksi_tf_admin_fee.xlsx");
   }
 
+  // Menghapus semua riwayat transaksi TF
   function hapusSemua() {
-    if (confirm("Yakin ingin menghapus semua data?")) {
+    if (data.length === 0) {
+      alert("Belum ada riwayat transaksi!");
+      return;
+    }
+
+    if (confirm("Yakin ingin menghapus SEMUA riwayat transaksi TF?")) {
+
       localStorage.removeItem('tfData');
+
       data = [];
       no = 1;
+      editIndex = -1;
+
+      form.reset();
+
+      document.getElementById('tgl').valueAsDate = new Date();
+
+      feeAuto.value = '';
+      totalAuto.value = '';
+      marginAuto.value = '';
+
+      form.querySelector('button[type="submit"]').textContent = 'Tambah';
+
       tampilkanData(data);
+
+      alert("Semua riwayat transaksi TF berhasil dihapus!");
     }
   }
 
-  searchInput.addEventListener('keyup', () => {
-    const keyword = searchInput.value.trim().toLowerCase();
-    const filtered = data.filter(d => d["No HP"].toLowerCase().includes(keyword));
-    tampilkanData(filtered);
-  });
-
+  // Menampilkan seluruh data saat halaman dibuka
   tampilkanData(data);
+
 </script>
 
 </body>
