@@ -25,6 +25,9 @@
   <button onclick="showTab('tf')">TF</button>
   <button onclick="showTab('tarik')">Tarik</button>
   <button onclick="exportBackup()">📤 Ekspor Excel</button>
+  <button onclick="hapusSemuaRiwayat()" style="background-color: #f44336;">
+  🗑️ Hapus Semua Riwayat
+</button>
 </div>
 <div class="filter">
   <label>Filter tanggal: <input type="date" id="filterTanggal" onchange="loadBackupData()"></label>
@@ -120,6 +123,20 @@ function exportBackup() {
   XLSX.utils.book_append_sheet(wb, makeSheet(data.tarikData || [], ['No', 'Tanggal', 'Keterangan', 'Nominal', 'Admin', 'Total']), 'Tarik Tunai');
 
   XLSX.writeFile(wb, `Backup-${new Date().toISOString().split('T')[0]}.xlsx`);
+}
+
+function hapusSemuaRiwayat() {
+  const konfirmasi = confirm(
+    "Apakah kamu yakin ingin menghapus SEMUA riwayat transaksi Pulsa, TF, dan Tarik?"
+  );
+
+  if (konfirmasi) {
+    localStorage.removeItem('databaseData');
+
+    loadBackupData();
+
+    alert("Semua riwayat transaksi berhasil dihapus!");
+  }
 }
 
 window.onload = () => {
